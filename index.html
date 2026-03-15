@@ -1,0 +1,59 @@
+<div>Teachable Machine Image Model</div>
+<button type="button" onclick="init()">Start</button>
+<div id="webcam-container"></div>
+<div id="label-container" style="font-size: 24px; font-weight: bold; color: green; margin-top: 20px;"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<script type="text/javascript">
+    const URL = "https://teachablemachine.withgoogle.com/models/3ap7ehDpf/";
+
+    let model, webcam, labelContainer, maxPredictions;
+
+    async function init() {
+        const modelURL = URL + "model.json";
+        const metadataURL = URL + "metadata.json";
+
+        model = await tmImage.load(modelURL, metadataURL);
+        maxPredictions = model.getTotalClasses();
+
+        const flip = true; 
+        webcam = new tmImage.Webcam(200, 200, flip); 
+        await webcam.setup(); 
+        await webcam.play();
+        window.requestAnimationFrame(loop);
+
+        document.getElementById("webcam-container").appendChild(webcam.canvas);
+        labelContainer = document.getElementById("label-container");
+    }
+
+    async function loop() {
+        webcam.update(); 
+        await predict();
+        window.requestAnimationFrame(loop);
+    }
+
+    async function predict() {
+        const prediction = await model.predict(webcam.canvas);
+        
+        let highConfidenceFound = false;
+
+        for (let i = 0; i < maxPredictions; i++) {
+            // Check if any class has a probability > 0.90
+            if (prediction[i].probability > 0.90) {
+                labelContainer.innerHTML = "Result: " + prediction[i].className + " (" + (prediction[i].probability * 100).toFixed(0) + "%)";
+                highConfidenceFound = true;
+                break; // Stop looking once we find the winner
+            }
+        }
+
+        // If no class is above 90%, show "Scanning..."
+        if (!highConfidenceFound) {
+            labelContainer.innerHTML = "Scanning...";
+            labelContainer.style.color = "gray";
+        } else {
+            labelContainer.style.color = "green";
+        }
+    }
+</script>
